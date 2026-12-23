@@ -1,0 +1,31 @@
+name: iyzico-example
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: vendure
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 2s
+      retries: 30
+
+  shop:
+    build:
+      context: ..
+      dockerfile: example/Dockerfile
+    env_file: ../.env
+    environment:
+      VENDURE_DISABLE_TELEMETRY: 'true'
+    ports:
+      # Only reachable from this computer, because the admin password is public.
+      - 127.0.0.1:3000:3000
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db:

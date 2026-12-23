@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>iyzico example shop</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 34rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.4rem 0;
+      }
+      ul {
+        padding: 0;
+      }
+      label {
+        display: block;
+        margin: 0.6rem 0;
+      }
+      input {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      input,
+      button {
+        font: inherit;
+        padding: 0.4rem 0.7rem;
+      }
+      [role='alert'] {
+        color: #b00020;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Example shop</h1>
+    <p id="error" role="alert"></p>
+
+    <main id="result" hidden>
+      <h2 id="title"></h2>
+      <p id="details"></p>
+      <a href="/shop">Back to the shop</a>
+    </main>
+
+    <main id="shop" hidden>
+      <ul id="products"></ul>
+      <h2>Cart</h2>
+      <ul id="cart"></ul>
+      <p><strong id="total"></strong></p>
+      <form id="checkout">
+        <label>First name <input name="firstName" value="Test" required /></label>
+        <label>Last name <input name="lastName" value="Customer" required /></label>
+        <label>Email <input name="email" type="email" value="test@example.com" required /></label>
+        <label>Phone <input name="phone" value="+905350000000" required /></label>
+        <label>Address <input name="street" value="Test Mah. No 1" required /></label>
+        <label>City <input name="city" value="Istanbul" required /></label>
+        <button>Pay with iyzico</button>
+      </form>
+    </main>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const money = (amount) =>
+        (amount / 100).toLocaleString('en', { style: 'currency', currency: 'TRY' });
+
+      async function api(query, variables) {
+        const response = await fetch('/shop-api', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ query, variables }),
+        });
+        const { data, errors } = await response.json();
+        if (errors) throw new Error(errors[0].message);
+        // Vendure returns expected problems as part of the data.
+        const problem = Object.values(data).find((value) => value?.errorCode);
+        if (problem) throw new Error(problem.message);
+        return data;
+      }
+
+      const ERROR = '... on ErrorResult { errorCode message }';
+      const CART =
+        'state totalWithTax shippingWithTax lines { quantity linePriceWithTax productVariant { name } }';
+
+      function row(text, end) {
+        const item = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = text;
+        item.append(label, end);
+        return item;
+      }
+
+      function showCart(order) {
+        const lines = order?.lines ?? [];
+        $('cart').replaceChildren(
+          ...lines.map((line) =>
+            row(`${line.quantity} × ${line.productVariant.name}`, money(line.linePriceWithTax)),
+          ),
+        );
+        $('total').textContent = lines.length
+          ? `Total: ${money(order.totalWithTax)}${order.shippingWithTax ? '' : ' plus shipping'}`
+          : 'The cart is empty.';
+        $('checkout').hidden = !lines.length;
+      }
+
+      /** An order can only be changed in this state, also after an unfinished payment. */
+      async function reopenOrder() {
+        const { activeOrder } = await api('{ activeOrder { state } }');
+        if (activeOrder?.state === 'ArrangingPayment') await transitionTo('AddingItems');
+      }
+
+      const transitionTo = (state) =>
+        api(
+          `mutation ($state: String!) {
+            transitionOrderToState(state: $state) { __typename ${ERROR} }
+          }`,
+          { state },
+        );
+
+      async function addToCart(id) {
+        await reopenOrder();
+        const { addItemToOrder } = await api(
+          `mutation ($id: ID!) {
+            addItemToOrder(productVariantId: $id, quantity: 1) { ... on Order { ${CART} } ${ERROR} }
+          }`,
+          { id },
+        );
+        showCart(addItemToOrder);
+      }
+
+      async function pay(form) {
+        const { firstName, lastName, email, phone, street, city } = form;
+        await reopenOrder();
+        await api(
+          `mutation ($customer: CreateCustomerInput!, $address: CreateAddressInput!) {
+            setCustomerForOrder(input: $customer) { __typename ${ERROR} }
+            setOrderShippingAddress(input: $address) { __typename ${ERROR} }
+          }`,
+          {
+            customer: { firstName, lastName, emailAddress: email, phoneNumber: phone },
+            address: {
+              fullName: `${firstName} ${lastName}`,
+              streetLine1: street,
+              city,
+              countryCode: 'TR',
+            },
+          },
+        );
+        const { eligibleShippingMethods } = await api('{ eligibleShippingMethods { id } }');
+        await api(
+          `mutation ($id: [ID!]!) {
+            setOrderShippingMethod(shippingMethodId: $id) { __typename ${ERROR} }
+          }`,
+          { id: [eligibleShippingMethods[0].id] },
+        );
+        await transitionTo('ArrangingPayment');
+        const { createIyzicoPayment: payment } = await api(
+          `mutation {
+            createIyzicoPayment {
+              ... on IyzicoPaymentPage { url }
+              ... on IyzicoPaymentError { errorCode: code message }
+            }
+          }`,
+        );
+        location.assign(payment.url);
+      }
+
+      async function showResult(code) {
+        $('result').hidden = false;
+        const { orderByCode: order } = await api(
+          'query ($code: String!) { orderByCode(code: $code) { state totalWithTax } }',
+          { code },
+        );
+        // The address only says where the customer comes from. The order says if it is paid.
+        const paid = order?.state === 'PaymentSettled';
+        $('title').textContent = paid
+          ? 'Thank you, the order is paid'
+          : 'The order is not paid yet';
+        $('details').textContent = order
+          ? `Order ${code}, ${money(order.totalWithTax)}, ${order.state}`
+          : `Order ${code}`;
+      }
+
+      async function showShop() {
+        $('shop').hidden = false;
+        const { products, activeOrder } = await api(
+          `{
+            products { items { variants { id name priceWithTax } } }
+            activeOrder { ${CART} }
+          }`,
+        );
+        $('products').replaceChildren(
+          ...products.items.map(({ variants: [variant] }) => {
+            const button = document.createElement('button');
+            button.textContent = 'Add to cart';
+            button.addEventListener('click', () => run(() => addToCart(variant.id)));
+            return row(`${variant.name}, ${money(variant.priceWithTax)}`, button);
+          }),
+        );
+        showCart(activeOrder);
+      }
+
+      async function run(action) {
+        $('error').textContent = '';
+        try {
+          await action();
+        } catch (error) {
+          $('error').textContent = error.message;
+        }
+      }
+
+      $('checkout').addEventListener('submit', (event) => {
+        event.preventDefault();
+        run(() => pay(Object.fromEntries(new FormData(event.target))));
+      });
+
+      const code = location.pathname.match(/^\/shop\/result\/([^/]+)/)?.[1];
+      run(() => (code ? showResult(decodeURIComponent(code)) : showShop()));
+    </script>
+  </body>
+</html>

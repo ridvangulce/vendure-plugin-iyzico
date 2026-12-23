@@ -1,0 +1,4 @@
+name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets
+Turkish coffee,turkish-coffee,,,,,,COFFEE,149.90,standard,100,false,,
+Coffee cup,coffee-cup,,,,,,CUP,89.50,standard,100,false,,
+Copper pot,copper-pot,,,,,,POT,420.00,standard,100,false,,

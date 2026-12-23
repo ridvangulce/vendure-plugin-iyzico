@@ -1,0 +1,62 @@
+{
+  "name": "vendure-plugin-iyzico",
+  "version": "0.1.0",
+  "description": "iyzico payment integration for Vendure",
+  "keywords": [
+    "vendure",
+    "vendure-plugin",
+    "iyzico",
+    "payments",
+    "ecommerce"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ridvangulce/vendure-plugin-iyzico.git"
+  },
+  "homepage": "https://github.com/ridvangulce/vendure-plugin-iyzico#readme",
+  "bugs": "https://github.com/ridvangulce/vendure-plugin-iyzico/issues",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --project unit",
+    "test:e2e": "vitest run --project e2e",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@vendure/core": "^3.9.0",
+    "graphql": "^16.0.0"
+  },
+  "dependencies": {
+    "graphql-tag": "^2.13.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@swc/core": "^1.16.32",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@vendure/core": "^3.9.0",
+    "@vendure/testing": "^3.9.0",
+    "eslint": "^10.17.0",
+    "graphql": "^16.15.0",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.3",
+    "rimraf": "^6.1.6",
+    "typescript": "5.9",
+    "typescript-eslint": "^8.77.0",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

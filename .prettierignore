@@ -1,0 +1,4 @@
+dist
+coverage
+__data__
+**/package-lock.json
