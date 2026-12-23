@@ -4,7 +4,7 @@ Accept [iyzico](https://www.iyzico.com) payments in a [Vendure](https://vendure.
 
 Customers pay on the page hosted by iyzico, so card data never reaches your server. The plugin asks iyzico for every result and never trusts what the browser or a notification says.
 
-> **Not on npm yet.** Payments and refunds have been tested in the iyzico sandbox. [Payment notifications](#payment-notifications) have only been tested with a stand-in for iyzico, and no shop uses the plugin in production yet. You can already try the [example shop](#try-the-example-shop).
+> **Not on npm yet.** Payments, payment notifications and refunds have been tested in the iyzico sandbox, but no shop uses the plugin in production yet. You can already try the [example shop](#try-the-example-shop).
 
 - 3D Secure, required by default
 - [Payment notifications](#payment-notifications), so an order is completed even if the customer closes the browser after paying
@@ -81,7 +81,7 @@ Then create a payment method in the dashboard with the **iyzico payment page** h
 
 ### Payment notifications
 
-iyzico also reports payments to your server directly. This completes the order if the customer never returns to the shop. In the iyzico merchant panel, set the notification address to:
+iyzico also reports payments to your server directly. This completes the order if the customer never returns to the shop. In the iyzico merchant panel, open the merchant settings, turn on the merchant notifications and set their URL to:
 
 ```
 https://api.my-shop.com/iyzico/webhook/<channel token>/<payment method id>
